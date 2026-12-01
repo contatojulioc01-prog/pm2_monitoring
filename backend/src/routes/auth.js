@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { signSessionToken, verifySessionToken, AUTH_ENABLED } = require('../middleware/auth');
+const { signSessionToken, verifySessionToken, hasRequiredRole, AUTH_ENABLED } = require('../middleware/auth');
 
 const SSO_URL = (process.env.SSO_URL || 'http://192.168.13.244:7000').replace(/\/$/, '');
 const SSO_API_KEY = process.env.SSO_API_KEY || '';
@@ -64,6 +64,13 @@ router.post('/sso-login', async (req, res) => {
     }
 
     const userData = ssoData.data;
+    if (!hasRequiredRole(userData)) {
+      return res.status(403).json({
+        success: false,
+        error: 'Acesso negado. Apenas perfis com a role DEV têm permissão para acessar esta aplicação.'
+      });
+    }
+
     if (userData && userData.avatar) {
       userData.avatar = normalizeAvatarUrl(userData.avatar);
     }
@@ -95,6 +102,13 @@ router.get('/me', (req, res) => {
   const user = verifySessionToken(token);
   if (!user) {
     return res.status(401).json({ success: false, error: 'Sessão inválida ou expirada.' });
+  }
+
+  if (!hasRequiredRole(user)) {
+    return res.status(403).json({
+      success: false,
+      error: 'Acesso negado. Apenas perfis com a role DEV têm permissão para acessar esta aplicação.'
+    });
   }
 
   if (user && user.avatar) {

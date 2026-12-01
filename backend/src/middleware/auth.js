@@ -27,10 +27,21 @@ function verifySessionToken(token) {
   }
 }
 
+const REQUIRED_ROLE = 'DEV';
+
+function hasRequiredRole(user, requiredRole = REQUIRED_ROLE) {
+  if (!user || !Array.isArray(user.roles)) return false;
+  const target = String(requiredRole).trim().toUpperCase();
+  return user.roles.some((role) => {
+    const roleName = typeof role === 'string' ? role : (role?.name || role?.role || '');
+    return String(roleName).trim().toUpperCase() === target;
+  });
+}
+
 function authMiddleware(req, res, next) {
   // Se SSO não estiver configurado com chave, permite acesso para desenvolvimento local
   if (!AUTH_ENABLED) {
-    req.user = { id: 1, name: 'Admin Local', username: 'admin', email: 'admin@docebrinquedo.local' };
+    req.user = { id: 1, name: 'Admin Local', username: 'admin', email: 'admin@docebrinquedo.local', roles: ['DEV'] };
     return next();
   }
 
@@ -57,12 +68,21 @@ function authMiddleware(req, res, next) {
     });
   }
 
+  if (!hasRequiredRole(user)) {
+    return res.status(403).json({
+      success: false,
+      error: 'Acesso negado. Apenas perfis com a role DEV têm permissão para acessar esta aplicação.'
+    });
+  }
+
   req.user = user;
   next();
 }
 
 module.exports = {
   authMiddleware,
+  hasRequiredRole,
+  REQUIRED_ROLE,
   signSessionToken,
   verifySessionToken,
   AUTH_ENABLED,
